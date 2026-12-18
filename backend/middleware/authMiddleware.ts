@@ -1,5 +1,7 @@
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
+import { error } from 'node:console';
+import { prisma } from '../src/lib/prisma.js'
 
 type AuthTokenPayload = jwt.JwtPayload & {
   userId: number;
@@ -54,3 +56,47 @@ export const authMiddleware = (
     });
   }
 };
+
+export const adminMiddleware = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (!req.userId) {
+    return res.status(401).json({
+      error: 'Unauthorized',
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: req.userId,
+      },
+      select: {
+        role: true,
+      },
+    });
+
+    if (user === null) {
+      return res.status(401).json({
+        error: 'User does not exist',
+      });
+    }
+
+    if (user.role !== 'ADMIN') {
+      return res.status(403).json({
+        error: 'Forbidden',
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error('Admin authorization error:', error);
+
+    return res.status(500).json({
+      error: 'Internal server error',
+    });
+  }
+};
+

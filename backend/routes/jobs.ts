@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { Prisma } from '../src/generated/prisma/client.js';
 import { prisma } from '../src/lib/prisma.js';
 import type { Job } from '../src/generated/prisma/client.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, adminMiddleware } from '../middleware/authMiddleware.js';
 
 export const router = Router();
 
@@ -74,7 +74,7 @@ router.get('/saved', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/', authMiddleware, async (req, res) => {
+router.post('/', authMiddleware, adminMiddleware, async (req, res) => {
   const input = parseJobInput(req.body);
   if (!input) return res.status(400).json({ error: 'A title, company, type, and valid non-negative salary are required.' });
   const userId = req.userId;
@@ -169,18 +169,15 @@ router.delete('/:id/save', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authMiddleware, adminMiddleware, async (req, res) => {
   const id = Number(req.params.id);
   const input = parseJobInput(req.body);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid job id' });
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid job id' });
   if (!input) return res.status(400).json({ error: 'A title, company, type, and valid non-negative salary are required.' });
-  const userId = req.userId;
-  if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
   try {
     const jobs = await prisma.job.updateManyAndReturn({
   where: {
-    id,
-    ownerId: userId
+    id
   },
   data: input
 });
@@ -196,16 +193,13 @@ router.put('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-router.delete('/:id', authMiddleware, async (req, res) => {
+router.delete('/:id', authMiddleware, adminMiddleware, async (req, res) => {
   const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid job id' });
-  const userId = req.userId;
-  if (userId === undefined) return res.status(401).json({ error: 'Unauthorized' });
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid job id' });
   try {
   const result = await prisma.job.deleteMany({
   where: {
-  id,
-  ownerId: userId
+    id
   }
   });
 
